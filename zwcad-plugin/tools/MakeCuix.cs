@@ -105,21 +105,27 @@ namespace WentaZwcad.Tools
                 }
             }
 
-            var ihdr = new MemoryStream();
-            WriteBE(ihdr, (uint)width);
-            WriteBE(ihdr, (uint)height);
-            ihdr.WriteByte(8);
-            ihdr.WriteByte(6);
-            ihdr.WriteByte(0);
-            ihdr.WriteByte(0);
-            ihdr.WriteByte(0);
+            byte[] ihdrBytes;
+            using (var ihdr = new MemoryStream())
+            {
+                WriteBE(ihdr, (uint)width);
+                WriteBE(ihdr, (uint)height);
+                ihdr.WriteByte(8);
+                ihdr.WriteByte(6);
+                ihdr.WriteByte(0);
+                ihdr.WriteByte(0);
+                ihdr.WriteByte(0);
+                ihdrBytes = ihdr.ToArray();
+            }
 
-            var png = new MemoryStream();
-            png.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, 0, 8);
-            Chunk(png, "IHDR", ihdr.ToArray());
-            Chunk(png, "IDAT", ZlibCompress(raw));
-            Chunk(png, "IEND", new byte[0]);
-            return png.ToArray();
+            using (var png = new MemoryStream())
+            {
+                png.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, 0, 8);
+                Chunk(png, "IHDR", ihdrBytes);
+                Chunk(png, "IDAT", ZlibCompress(raw));
+                Chunk(png, "IEND", new byte[0]);
+                return png.ToArray();
+            }
         }
 
         private static Px[,] Blank(int size)
@@ -685,26 +691,28 @@ namespace WentaZwcad.Tools
                 _out.Write(nameBytes, 0, nameBytes.Length);
                 _out.Write(data, 0, data.Length);
 
-                var cd = new MemoryStream();
-                LE32(cd, 0x02014B50);
-                LE16(cd, 20);
-                LE16(cd, 20);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE16(cd, dosTime);
-                LE16(cd, dosDate);
-                LE32(cd, crc);
-                LE32(cd, size);
-                LE32(cd, size);
-                LE16(cd, nameBytes.Length);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE32(cd, 0x01800000u);
-                LE32(cd, offset);
-                cd.Write(nameBytes, 0, nameBytes.Length);
-                _central.Add(cd.ToArray());
+                using (var cd = new MemoryStream())
+                {
+                    LE32(cd, 0x02014B50);
+                    LE16(cd, 20);
+                    LE16(cd, 20);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE16(cd, dosTime);
+                    LE16(cd, dosDate);
+                    LE32(cd, crc);
+                    LE32(cd, size);
+                    LE32(cd, size);
+                    LE16(cd, nameBytes.Length);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE32(cd, 0x01800000u);
+                    LE32(cd, offset);
+                    cd.Write(nameBytes, 0, nameBytes.Length);
+                    _central.Add(cd.ToArray());
+                }
             }
 
             public void Dispose()

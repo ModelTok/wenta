@@ -62,7 +62,11 @@ namespace Wenta
             {
                 if (!indeg.ContainsKey(kv.Key)) indeg[kv.Key] = 0;
                 foreach (string s in kv.Value)
-                    indeg[s] = indeg.ContainsKey(s) ? indeg[s] + 1 : 1;
+                {
+                    int d;
+                    indeg.TryGetValue(s, out d);
+                    indeg[s] = d + 1;
+                }
             }
             var ready = new Queue<string>();
             foreach (var kv in _succ)
