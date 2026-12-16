@@ -59,18 +59,19 @@ namespace Wenta
 
             var m = new KnrMap();
             m.Origin = origin;
-            if (root.ContainsKey("edition")) m.Edition = root["edition"] as string;
+            object v;
+            if (root.TryGetValue("edition", out v)) m.Edition = v as string;
             string label = "KNR map '" + (m.Edition ?? "?") + "' (" + origin + ")";
 
-            m.Version = root.ContainsKey("schema_version")
-                ? ParseVersion(root["schema_version"], label) : 1;
+            m.Version = root.TryGetValue("schema_version", out v)
+                ? ParseVersion(v, label) : 1;
             if (m.Version > SchemaVersion)
                 throw new WentaException(label + " declares schema_version "
                     + m.Version.ToString(CultureInfo.InvariantCulture)
                     + "; this build supports schema_version "
                     + SchemaVersion.ToString(CultureInfo.InvariantCulture) + " or older");
 
-            var codes = root.ContainsKey("codes") ? root["codes"] as Dictionary<string, object> : null;
+            var codes = ValueOrNull(root, "codes") as Dictionary<string, object>;
             if (codes == null)
                 throw new WentaException(label + ": 'codes' must be an object of kind -> code");
             foreach (KeyValuePair<string, object> kv in codes)
@@ -79,9 +80,10 @@ namespace Wenta
                 m.Codes[kv.Key] = RequireString(kv.Value, label + ": codes['" + kv.Key + "']");
             }
 
-            if (root.ContainsKey("overrides") && root["overrides"] != null)
+            object overrides = ValueOrNull(root, "overrides");
+            if (overrides != null)
             {
-                var list = root["overrides"] as System.Collections.ArrayList;
+                var list = overrides as System.Collections.ArrayList;
                 if (list == null)
                     throw new WentaException(label + ": 'overrides' must be an array");
                 int index = 0;
@@ -91,18 +93,19 @@ namespace Wenta
                     var entry = o as Dictionary<string, object>;
                     if (entry == null)
                         throw new WentaException(where + " is not an object");
-                    var match = entry.ContainsKey("match") ? entry["match"] as Dictionary<string, object> : null;
+                    var match = ValueOrNull(entry, "match") as Dictionary<string, object>;
                     if (match == null)
                         throw new WentaException(where + " has no 'match' object");
                     var ov = new Override();
-                    ov.Kind = match.ContainsKey("kind") ? match["kind"] as string : null;
+                    ov.Kind = ValueOrNull(match, "kind") as string;
                     if (string.IsNullOrEmpty(ov.Kind))
                         throw new WentaException(where + ".match has no 'kind'");
                     ov.Shape = OptionalString(match, "shape", where + ".match.shape");
                     ov.Type = OptionalString(match, "type", where + ".match.type");
-                    if (!entry.ContainsKey("code"))
+                    object code;
+                    if (!entry.TryGetValue("code", out code))
                         throw new WentaException(where + " has no 'code'");
-                    ov.Code = RequireString(entry["code"], where + ".code");
+                    ov.Code = RequireString(code, where + ".code");
                     m.Overrides.Add(ov);
                     index++;
                 }
@@ -158,8 +161,15 @@ namespace Wenta
 
         private static string OptionalString(Dictionary<string, object> obj, string key, string where)
         {
-            if (!obj.ContainsKey(key) || obj[key] == null) return null;
-            return RequireString(obj[key], where);
+            object v = ValueOrNull(obj, key);
+            if (v == null) return null;
+            return RequireString(v, where);
+        }
+
+        private static object ValueOrNull(Dictionary<string, object> d, string key)
+        {
+            object v;
+            return d.TryGetValue(key, out v) ? v : null;
         }
     }
 }

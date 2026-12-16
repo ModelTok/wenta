@@ -83,10 +83,11 @@ namespace Wenta
                 {
                     string guid = GuidOf(doc, kv.Key);
                     if (string.IsNullOrEmpty(guid)) continue;
-                    if (ownerDoc.ContainsKey(guid))
+                    int prevDoc;
+                    if (ownerDoc.TryGetValue(guid, out prevDoc))
                         throw new WentaException("MultiDrawing.Merge: guid '" + guid
                             + "' is used by component '" + ownerCid[guid] + "' of drawing '"
-                            + docs[ownerDoc[guid]].Scope + "' and by component '" + kv.Key
+                            + docs[prevDoc].Scope + "' and by component '" + kv.Key
                             + "' of drawing '" + doc.Scope + "'");
                     ownerDoc[guid] = i;
                     ownerCid[guid] = kv.Key;
@@ -186,10 +187,11 @@ namespace Wenta
                             + "' has no guid, so no link can reference it");
                         continue;
                     }
-                    if (ownerDoc.ContainsKey(guid))
+                    int prevDoc;
+                    if (ownerDoc.TryGetValue(guid, out prevDoc))
                     {
                         problems.Add("duplicate guid '" + guid + "': component '" + ownerCid[guid]
-                            + "' of drawing '" + docs[ownerDoc[guid]].Scope + "' and component '"
+                            + "' of drawing '" + docs[prevDoc].Scope + "' and component '"
                             + kv.Key + "' of drawing '" + doc.Scope + "'");
                         continue;
                     }
@@ -204,15 +206,15 @@ namespace Wenta
                 foreach (DrawingLink link in links)
                 {
                     if (link == null) { problems.Add("null drawing link"); continue; }
-                    bool knownFrom = link.FromGuid != null && ownerDoc.ContainsKey(link.FromGuid);
-                    bool knownTo = link.ToGuid != null && ownerDoc.ContainsKey(link.ToGuid);
+                    int fromDoc = 0, toDoc = 0;
+                    bool knownFrom = link.FromGuid != null && ownerDoc.TryGetValue(link.FromGuid, out fromDoc);
+                    bool knownTo = link.ToGuid != null && ownerDoc.TryGetValue(link.ToGuid, out toDoc);
                     if (!knownFrom)
                         problems.Add("link references unknown guid '" + (link.FromGuid ?? "null") + "'");
                     if (!knownTo)
                         problems.Add("link references unknown guid '" + (link.ToGuid ?? "null") + "'");
                     if (!knownFrom || !knownTo) continue;
 
-                    int fromDoc = ownerDoc[link.FromGuid], toDoc = ownerDoc[link.ToGuid];
                     if (fromDoc == toDoc)
                     {
                         problems.Add("link '" + link.FromGuid + "' -> '" + link.ToGuid

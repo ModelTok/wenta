@@ -312,26 +312,28 @@ namespace Wenta
                 _out.Write(nameBytes, 0, nameBytes.Length);
                 _out.Write(data, 0, data.Length);
 
-                var cd = new MemoryStream();
-                LE32(cd, 0x02014B50);
-                LE16(cd, 20);
-                LE16(cd, 20);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE16(cd, dosTime);
-                LE16(cd, dosDate);
-                LE32(cd, crc);
-                LE32(cd, size);
-                LE32(cd, size);
-                LE16(cd, nameBytes.Length);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE16(cd, 0);
-                LE32(cd, 0x01800000u);
-                LE32(cd, offset);
-                cd.Write(nameBytes, 0, nameBytes.Length);
-                _central.Add(cd.ToArray());
+                using (var cd = new MemoryStream())
+                {
+                    LE32(cd, 0x02014B50);
+                    LE16(cd, 20);
+                    LE16(cd, 20);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE16(cd, dosTime);
+                    LE16(cd, dosDate);
+                    LE32(cd, crc);
+                    LE32(cd, size);
+                    LE32(cd, size);
+                    LE16(cd, nameBytes.Length);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE16(cd, 0);
+                    LE32(cd, 0x01800000u);
+                    LE32(cd, offset);
+                    cd.Write(nameBytes, 0, nameBytes.Length);
+                    _central.Add(cd.ToArray());
+                }
             }
 
             public void Dispose()

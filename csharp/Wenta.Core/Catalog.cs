@@ -65,10 +65,11 @@ namespace Wenta
             if (root == null)
                 throw new WentaException("invalid catalog JSON: " + origin);
             var cat = new ZetaCatalog();
-            if (root.ContainsKey("name")) cat.Name = root["name"] as string;
-            if (root.ContainsKey("description")) cat.Description = root["description"] as string;
-            cat.Version = root.ContainsKey("version")
-                ? ParseVersion(root["version"], cat.Name, origin) : 1;
+            object v;
+            if (root.TryGetValue("name", out v)) cat.Name = v as string;
+            if (root.TryGetValue("description", out v)) cat.Description = v as string;
+            cat.Version = root.TryGetValue("version", out v)
+                ? ParseVersion(v, cat.Name, origin) : 1;
             if (cat.Version > SchemaVersion)
                 throw new WentaException(
                     "catalog '" + (cat.Name ?? "?") + "' (" + origin + ") declares version "
@@ -76,10 +77,10 @@ namespace Wenta
                     + "; this build supports catalog version "
                     + SchemaVersion.ToString(CultureInfo.InvariantCulture)
                     + " or older");
-            if (!root.ContainsKey("fittings") || !(root["fittings"] is System.Collections.ArrayList))
+            var fittings = ValueOrNull(root, "fittings") as System.Collections.ArrayList;
+            if (fittings == null)
                 throw new WentaException("catalog JSON has no 'fittings' array: " + origin);
-            var fittings = (System.Collections.ArrayList)root["fittings"];
-            var seen = new Dictionary<string, bool>();
+            var seen = new HashSet<string>();
             int index = 0;
             foreach (object o in fittings)
             {
@@ -88,22 +89,22 @@ namespace Wenta
                     throw new WentaException("catalog " + origin + ": fittings["
                         + index.ToString(CultureInfo.InvariantCulture) + "] is not an object");
                 var e = new CatalogEntry();
-                e.Id = f.ContainsKey("id") ? f["id"] as string : null;
+                e.Id = ValueOrNull(f, "id") as string;
                 if (string.IsNullOrEmpty(e.Id))
                     throw new WentaException("catalog " + origin + ": fittings["
                         + index.ToString(CultureInfo.InvariantCulture) + "] has no 'id'");
-                if (seen.ContainsKey(e.Id))
+                if (!seen.Add(e.Id))
                     throw new WentaException("catalog " + origin + ": duplicate fitting id '" + e.Id + "'");
-                seen[e.Id] = true;
-                e.Type = f.ContainsKey("type") ? f["type"] as string : null;
-                if (!f.ContainsKey("zeta") || f["zeta"] == null || f["zeta"] is string || f["zeta"] is bool)
+                e.Type = ValueOrNull(f, "type") as string;
+                object zeta = ValueOrNull(f, "zeta");
+                if (zeta == null || zeta is string || zeta is bool)
                     throw new WentaException("catalog " + origin + ": fitting '" + e.Id + "' has no numeric 'zeta'");
-                e.Zeta = Convert.ToDouble(f["zeta"], CultureInfo.InvariantCulture);
-                e.Source = f.ContainsKey("source") ? f["source"] as string : null;
-                e.Knr = f.ContainsKey("knr") ? f["knr"] as string : null;
-                e.Notes = f.ContainsKey("notes") ? f["notes"] as string : null;
-                e.SizeMinMm = ToDoubles(f.ContainsKey("size_min_mm") ? f["size_min_mm"] : null);
-                e.SizeMaxMm = ToDoubles(f.ContainsKey("size_max_mm") ? f["size_max_mm"] : null);
+                e.Zeta = Convert.ToDouble(zeta, CultureInfo.InvariantCulture);
+                e.Source = ValueOrNull(f, "source") as string;
+                e.Knr = ValueOrNull(f, "knr") as string;
+                e.Notes = ValueOrNull(f, "notes") as string;
+                e.SizeMinMm = ToDoubles(ValueOrNull(f, "size_min_mm"));
+                e.SizeMaxMm = ToDoubles(ValueOrNull(f, "size_max_mm"));
                 if ((e.SizeMinMm == null) != (e.SizeMaxMm == null))
                     throw new WentaException("catalog " + origin + ": fitting '" + e.Id
                         + "' must give both 'size_min_mm' and 'size_max_mm' or neither");
@@ -255,6 +256,12 @@ namespace Wenta
                     throw new WentaException(
                         "no catalog entry and no correlation for type '" + type + "'");
             }
+        }
+
+        private static object ValueOrNull(Dictionary<string, object> d, string key)
+        {
+            object v;
+            return d.TryGetValue(key, out v) ? v : null;
         }
 
         private static double[] ToDoubles(object o)

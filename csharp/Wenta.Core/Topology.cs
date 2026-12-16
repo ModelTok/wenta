@@ -148,11 +148,9 @@ namespace Wenta
                 for (long dy = -1; dy <= 1; dy++)
                 {
                     int existing;
-                    if (cache.TryGetValue(new GridKey(kx + dx, ky + dy), out existing))
-                    {
-                        if (verts[existing].Point.DistanceSquaredTo(p) <= snap * snap)
-                            return existing;
-                    }
+                    if (cache.TryGetValue(new GridKey(kx + dx, ky + dy), out existing)
+                        && verts[existing].Point.DistanceSquaredTo(p) <= snap * snap)
+                        return existing;
                 }
             }
             int id = verts.Count;
